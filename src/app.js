@@ -57,7 +57,7 @@ function loop(now) {
   film.tend(Math.min(SCENES.length - 1, Math.floor(target)));
   if (calm) { target = Math.floor(target) + (target > chapters.length - .5 ? .95 : .4); if (target !== pos) { dip -= dt * 5; if (dip <= 0) { dip = 0; pos = target; } } else dip = Math.min(1, dip + dt * 4); }
   else pos += (target - pos) * (1 - Math.exp(-dt * 8));
-  const k = 1 - Math.exp(-dt * 3); vx += (mx - vx) * k; vy += (my - vy) * k; film.view.mx = vx; film.view.my = vy; film.view.fade = dip; film.view.open = opening ? smooth((now - opening) / 4600) : 1;
+  const k = 1 - Math.exp(-dt * 3); vx += (mx - vx) * k; vy += (my - vy) * k; film.view.gap = dt; film.view.mx = vx; film.view.my = vy; film.view.fade = dip; film.view.open = opening ? smooth((now - opening) / 4600) : 1;
   if (bars > 0) { bars = opening ? 1 - smooth((now - opening - 3600) / 2200) : 0; masks.forEach(m => m.style.setProperty('--lb', bars.toFixed(3))); } // cinema bars for the opening only, so rooms are seen whole
   // nothing moving but the drift of the camera: every other frame is plenty, and keeps laptops and phones cool
   if (!opening || now - opening > 5000) { skip = Math.abs(target - pos) < .0015 && Math.abs(mx - vx) + Math.abs(my - vy) < .03 && !skip; if (skip) return; }
