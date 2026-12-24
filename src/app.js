@@ -39,7 +39,7 @@ $('#copyBrief').onclick = async () => { if (!check()) return; try { await naviga
 form.addEventListener('input', e => { if (e.target.getAttribute('aria-invalid') === 'true' && e.target.value.trim()) { e.target.setAttribute('aria-invalid', 'false'); msg.textContent = ''; } });
 
 // ---------- frame ----------
-let shownLink = -1, skip = false, opening = 0, bars = 1, film = null, pos = 0, lastY = -1, barY = 0, mx = 0, my = 0, vx = 0, vy = 0, last = performance.now(), dip = 1; const bar = $('.bar'), masks = $$('.mask');
+let restKey = '', restAt = 0, shownLink = -1, skip = false, opening = 0, bars = 1, film = null, pos = 0, lastY = -1, barY = 0, mx = 0, my = 0, vx = 0, vy = 0, last = performance.now(), dip = 1; const bar = $('.bar'), masks = $$('.mask');
 if (!calm) addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; } });
 function paintPage(y) {
   if (!root.classList.contains('flat')) chapters.forEach((c, i) => { const f = (y - c.top) / c.h, end = i === chapters.length - 1, o = i ? smooth((f - .1) / .16) * (1 - smooth((f - (end ? .54 : .44)) / .14)) : 1 - smooth((f - .16) / .24);
@@ -59,6 +59,8 @@ function loop(now) {
   else pos += (target - pos) * (1 - Math.exp(-dt * 8));
   const k = 1 - Math.exp(-dt * 3); vx += (mx - vx) * k; vy += (my - vy) * k; film.view.gap = dt; film.view.mx = vx; film.view.my = vy; film.view.fade = dip; film.view.open = opening ? smooth((now - opening) / 4600) : 1;
   if (bars > 0) { bars = opening ? 1 - smooth((now - opening - 3600) / 2200) : 0; masks.forEach(m => m.style.setProperty('--lb', bars.toFixed(3))); } // cinema bars for the opening only, so rooms are seen whole
+  // laptops with built-in graphics rest completely once the page is still, until something moves or a sharper room arrives
+  if (film.modest) { const key = Object.keys(film.store).join() + innerWidth + 'x' + innerHeight + film.info().scale; if (key !== restKey || Math.abs(target - pos) > .0008 || Math.abs(mx - vx) + Math.abs(my - vy) > .02 || dip < 1 || now - opening < 6200) { restKey = key; restAt = now; } else if (now - restAt > 600) return; }
   // nothing moving but the drift of the camera: every other frame is plenty, and keeps laptops and phones cool
   if (!opening || now - opening > 5000) { skip = Math.abs(target - pos) < .0015 && Math.abs(mx - vx) + Math.abs(my - vy) < .03 && !skip; if (skip) return; }
   const i = Math.min(SCENES.length - 1, Math.floor(pos)); film.frame(now, chapters[i].scene, pos - i);
