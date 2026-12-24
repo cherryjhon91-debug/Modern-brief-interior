@@ -30,7 +30,7 @@ function reveal() {
 }
 // a computer or connection that cannot keep up gets the lighter film, swapped in behind a still of the same view
 let light = false, frames = 0, spent = 0, lost = 0, slow = 0;
-const V = '?v=5', LIGHT = 'assets/walk-light.mp4' + V, remember = () => { try { sessionStorage.setItem('light', 1); } catch {} };
+const V = '?v=6', LIGHT = 'assets/walk-light.mp4' + V, remember = () => { try { sessionStorage.setItem('light', 1); } catch {} };
 function lighten() { if (light || phone || cutting) return; light = true; remember(); freeze(); film.addEventListener('loadeddata', reveal, { once: true }); film.src = LIGHT; film.load(); }
 function judge(dt) { // every 3 seconds of walking: were frames late or dropped? Twice running means this machine needs help
   if (light || phone || cutting || film.paused || film.playbackRate > 2 || document.hidden) { frames = spent = 0; lost = film.getVideoPlaybackQuality?.().droppedVideoFrames || 0; return; }
@@ -86,10 +86,11 @@ if (!calm) {
   addEventListener('touchmove', e => { if (swipe) mx = clamp(swipe.from - (e.touches[0].clientX - swipe.x) / innerWidth * 2.2, -1, 1); }, { passive: true });
   for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, () => { swipe = null; rest = performance.now() + 1600; }, { passive: true });
 }
-const tall = phone; // on phones the words have their own space under the picture, so they stay
+let words = -1;
 function paintPage(y) {
-  if (!root.classList.contains('flat')) chapters.forEach((c, i) => { const f = (y - c.top) / c.h, end = i === last, o = i ? smooth((f - (tall ? .03 : .12)) / (tall ? .08 : .14)) * (1 - smooth((f - (end ? .5 : tall ? .88 : .68)) / (tall ? .09 : .13))) : 1 - smooth((f - .14) / .2);
+  if (!root.classList.contains('flat')) chapters.forEach((c, i) => { const f = (y - c.top) / c.h, end = i === last, o = i ? smooth((f - .12) / .14) * (1 - smooth((f - (end ? .5 : .68)) / .13)) : 1 - smooth((f - .14) / .2);
     if (c.o !== (c.o = +o.toFixed(3))) { c.view.style.opacity = c.o; c.view.style.visibility = o < .01 ? 'hidden' : 'visible'; } });
+  if (phone) { const w = (.4 + .6 * Math.max(...chapters.map(c => c.o || 0))).toFixed(2); if (w !== words) $('#shade').style.setProperty('--words', words = w); }
   if (!calm && y > lightTop && y < briefTop + H) projects.forEach(p => p.style.setProperty('--d', smooth(1 - p.getBoundingClientRect().top / H).toFixed(3)));
   $('#shade').classList.toggle('off', y > endTop);
   bar.classList.toggle('on-light', y + 30 > lightTop && y + 30 < lightEnd);
