@@ -12,7 +12,7 @@ Double-click `index.html`, or upload `index.html`, `styles.css`, `src` and `asse
 
 ## Use a film of your own home
 1. Film a slow, steady walk (a phone on a gimbal is enough) and edit it into one video without sound.
-2. Export it as H.264 MP4 with a keyframe every 15 frames, so walking backwards stays smooth. Save a wide version as `assets/walk.mp4` (1920 x 1080) and an upright one as `assets/walk-phone.mp4` (756 x 1080). Save a 1280 x 720 copy of the wide one as `assets/walk-light.mp4`. All three must have the same timing.
+2. Export it as H.264 MP4 with a keyframe every 15 frames, so walking backwards stays smooth. Save a wide version as `assets/walk.mp4` (1920 x 1080) and an upright one as `assets/walk-phone.mp4` (810 x 1620). Save a 1280 x 720 copy of the wide one as `assets/walk-light.mp4`. All three must have the same timing.
 3. In `src/app.js`, set `ROOMS` to the second at which each room begins, and `LENGTH` to the length of the film.
 4. Save a still from the opening as `assets/poster.jpg`.
 
@@ -21,7 +21,7 @@ Double-click `index.html`, or upload `index.html`, `styles.css`, `src` and `asse
 |---|---|
 | Wording, order and length of each room (`--len`) | `index.html` |
 | Colours, type, layout | `styles.css` |
-| Walking pace in each room (`PACE`), sway, form | `src/app.js` |
+| Playback, sway, form | `src/app.js` |
 
 ## Fallbacks
 Phones get the upright film. Slow connections and computers that drop frames are switched to the lighter film by themselves. A click or key press skips the opening. Visitors who prefer reduced motion see one still view per room. If the film cannot play, the page shows a still of the house with all the content.
