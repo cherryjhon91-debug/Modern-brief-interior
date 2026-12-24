@@ -42,7 +42,7 @@ form.addEventListener('input', e => { if (e.target.getAttribute('aria-invalid') 
 let shownLink = -1, skip = false, opening = 0, bars = 1, film = null, pos = 0, lastY = -1, barY = 0, mx = 0, my = 0, vx = 0, vy = 0, last = performance.now(), dip = 1; const bar = $('.bar'), masks = $$('.mask');
 if (!calm) addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; } });
 function paintPage(y) {
-  if (!root.classList.contains('flat')) chapters.forEach((c, i) => { const f = (y - c.top) / c.h, end = i === chapters.length - 1, o = i ? smooth((f - .1) / .16) * (1 - smooth((f - (end ? .54 : .66)) / .14)) : 1 - smooth((f - .16) / .24);
+  if (!root.classList.contains('flat')) chapters.forEach((c, i) => { const f = (y - c.top) / c.h, end = i === chapters.length - 1, o = i ? smooth((f - .1) / .16) * (1 - smooth((f - (end ? .54 : .44)) / .14)) : 1 - smooth((f - .16) / .24);
     if (c.o !== (c.o = +o.toFixed(3))) { c.view.style.opacity = c.o; c.view.style.visibility = o < .01 ? 'hidden' : 'visible'; } });
   if (!calm && y > lightTop && y < briefTop + H) projects.forEach(p => p.style.setProperty('--d', smooth(1 - p.getBoundingClientRect().top / H).toFixed(3)));
   bar.classList.toggle('on-light', y + 30 > lightTop && y + 30 < lightEnd);
@@ -56,7 +56,7 @@ function loop(now) {
   let target = filmAt(y);
   film.tend(Math.min(SCENES.length - 1, Math.floor(target)));
   if (calm) { target = Math.floor(target) + (target > chapters.length - .5 ? .95 : .4); if (target !== pos) { dip -= dt * 5; if (dip <= 0) { dip = 0; pos = target; } } else dip = Math.min(1, dip + dt * 4); }
-  else pos += (target - pos) * (1 - Math.exp(-dt * 5.5));
+  else pos += (target - pos) * (1 - Math.exp(-dt * 8));
   const k = 1 - Math.exp(-dt * 3); vx += (mx - vx) * k; vy += (my - vy) * k; film.view.mx = vx; film.view.my = vy; film.view.fade = dip; film.view.open = opening ? smooth((now - opening) / 4600) : 1;
   if (bars > 0) { bars = opening ? 1 - smooth((now - opening - 3600) / 2200) : 0; masks.forEach(m => m.style.setProperty('--lb', bars.toFixed(3))); } // cinema bars for the opening only, so rooms are seen whole
   // nothing moving but the drift of the camera: every other frame is plenty, and keeps laptops and phones cool
