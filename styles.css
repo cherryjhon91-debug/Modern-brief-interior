@@ -169,6 +169,7 @@ footer a { text-underline-offset: 4px; }
   /* phones: the house fills the whole screen; the words sit over its lower part on a soft shadow that lifts when they leave */
   html { background: var(--night); }
   .shade { height: 64svh; background: linear-gradient(transparent, rgb(13 7 4 / .3) 26%, rgb(13 7 4 / .62) 58%, rgb(13 7 4 / .74)); opacity: var(--words, 1); transition: none; }
+  .js:not(.flat) .chapter { height: calc(var(--len) * 1.3svh); }
   .view { text-shadow: 0 1px 14px rgb(13 7 4 / .6); } .view .btn { text-shadow: none; }
   .hero .view { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
   .strip::before { content: ''; position: absolute; z-index: -1; inset: -34px calc(var(--edge) * -1) 0; pointer-events: none; background: linear-gradient(transparent, rgb(13 7 4 / .62) 60%); } .strip a { color: var(--ivory); } .strip button { background: rgb(13 7 4 / .5); }

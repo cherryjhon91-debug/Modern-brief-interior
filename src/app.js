@@ -32,7 +32,7 @@ function reveal() { // one seek, once the visitor has stopped flinging the page,
 }
 // a computer or connection that cannot keep up gets the lighter film, swapped in behind a still of the same view
 let light = false, frames = 0, spent = 0, lost = 0, slow = 0;
-const V = '?v=7', LIGHT = 'assets/walk-light.mp4' + V, remember = () => { try { sessionStorage.setItem('light', 1); } catch {} };
+const V = '?v=8', LIGHT = 'assets/walk-light.mp4' + V, remember = () => { try { sessionStorage.setItem('light', 1); } catch {} };
 function lighten() { if (light || phone || cutting) return; light = true; remember(); freeze(); film.addEventListener('loadeddata', reveal, { once: true }); film.src = LIGHT; film.load(); }
 function judge(dt) { // every 3 seconds of walking: were frames late or dropped? Twice running means this machine needs help
   if (light || phone || cutting || film.paused || film.playbackRate > 2 || document.hidden) { frames = spent = 0; lost = film.getVideoPlaybackQuality?.().droppedVideoFrames || 0; return; }
@@ -43,7 +43,11 @@ let gaps = 0; film.addEventListener('waiting', () => { if (ready && !seeking && 
 function follow() {
   if (!ready || cutting) return 0; const gap = timeAt(scrollY) - film.currentTime;
   if (calm) { const c = chapters[Math.floor(placeAt(scrollY))], t = c.from + (c.to - c.from) * .45; if (Math.abs(t - film.currentTime) > .2 && !seeking) seek(t); return 0; }
-  if (gap > 4 || gap < (phone ? -1.2 : -4)) { cut(); return 0; }
+  if (phone && !(auto && performance.now() >= hold && !touching && gap > -2 && gap < .5)) { // phones: the picture is tied to the finger. One seek at a time, always to where the page is now
+    if (scrollY >= endTop - H - 2 && gap < 1.2) { if (gap > .08) walk(1); else stand(); return 0; }
+    stand(); if (!seeking && Math.abs(gap) > .04) seek(timeAt(scrollY)); return 0;
+  }
+  if (gap > 4 || gap < -4) { cut(); return 0; }
   if (gap > .08) { walk(gap > 1.6 ? 3 : gap > .5 ? 2 : 1); const n = performance.now(); // forward: catch up in even steps
     if (film.currentTime !== seen || film.readyState < 3) { seen = film.currentTime; seenAt = n; } else if (n - seenAt > 900) { seenAt = n; cut(); } return 1.2; } // still loading is not stuck: let it load
   seenAt = performance.now(); if (auto && !back && !touching && gap > -1.8 && scrollY < endTop - H - 2 && !root.classList.contains('open')) { walk(1); return 1; } // about to walk on anyway: do not stop in between
@@ -68,7 +72,7 @@ for (const [ev, on] of [['touchstart', true], ['touchend', false], ['touchcancel
 // While it walks by itself the film leads, at its natural speed, and the page keeps its place beside it. True: the film is leading
 let placed = 0;
 function stroll(now, dt, y) {
-  if (mine >= 0 && Math.abs(y - mine) > 2) { back = y < mine; hold = now + (back ? 1500 : 450); movedAt = now; lead = false; } // the visitor moved: follow them, then carry on from there
+  if (mine >= 0 && Math.abs(y - mine) > 2) { back = y < mine; hold = now + (phone ? 260 : back ? 1500 : 450); movedAt = now; lead = false; } // the visitor moved: follow them, then carry on from there
   mine = y; const end = endTop - H; if (!auto || touching || cutting || now < hold || y >= end - 2 || root.classList.contains('open')) return lead = false;
   if (!lead) { const gap = timeAt(y) - film.currentTime; if (gap > .5 || gap < -2) return false; lead = true; at = film.currentTime; }
   walk(1); at = Math.min(film.currentTime + .1, at + dt); at += (film.currentTime - at) * Math.min(1, dt * 6);
@@ -91,8 +95,10 @@ let swipe = null, rest = Infinity; const ahead = x => Math.sign(x) * Math.max(0,
 if (!calm) {
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { rest = Infinity; mx = ahead(e.clientX / innerWidth * 2 - 1); my = ahead(e.clientY / innerHeight * 2 - 1); } });
   document.addEventListener('mouseleave', () => { mx = my = 0; });
-  addEventListener('touchstart', e => { swipe = { x: e.touches[0].clientX, from: mx }; }, { passive: true });
-  addEventListener('touchmove', e => { if (swipe) mx = clamp(swipe.from - (e.touches[0].clientX - swipe.x) / innerWidth * 2.2, -1, 1); }, { passive: true });
+  addEventListener('touchstart', e => { swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, from: mx, way: '' }; }, { passive: true });
+  addEventListener('touchmove', e => { if (!swipe) return; const dx = e.touches[0].clientX - swipe.x, dy = e.touches[0].clientY - swipe.y;
+    if (!swipe.way && Math.hypot(dx, dy) > 10) { swipe.way = Math.abs(dx) > Math.abs(dy) * 1.6 ? 'side' : 'page'; swipe.x += swipe.way === 'side' ? dx : 0; } // decided once, at the start of the swipe
+    if (swipe.way === 'side') mx = clamp(swipe.from - (e.touches[0].clientX - swipe.x) / innerWidth * 2.2, -1, 1); }, { passive: true });
   for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, () => { swipe = null; rest = performance.now() + 1600; }, { passive: true });
 }
 let words = -1;
