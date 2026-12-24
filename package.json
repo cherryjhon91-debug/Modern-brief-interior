@@ -1,0 +1,16 @@
+{
+  "name": "modern-brief-interiors",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/app.js --bundle --minify --format=iife --target=es2021 --outfile=assets/app.js",
+    "serve": "esbuild --servedir=. --serve=5173",
+    "scene": "node tools/scene.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "0.170.0",
+    "@huggingface/transformers": "^4.3.2",
+    "sharp": "^0.35.6"
+  }
+}
