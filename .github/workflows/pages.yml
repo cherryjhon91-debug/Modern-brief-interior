@@ -21,6 +21,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build assets/app.js from src
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/build" esbuild@0.28.2 three@0.170.0
+          NODE_PATH="$RUNNER_TEMP/build/node_modules" "$RUNNER_TEMP/build/node_modules/.bin/esbuild" src/app.js --bundle --minify --format=iife --target=es2021 --outfile=assets/app.js
       - name: Collect the site
         run: |
           mkdir _site
