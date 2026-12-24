@@ -1,34 +1,71 @@
-import { createFilm, SCENES } from './film.js';
-
+(() => {
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 const EMAIL = 'hello@modernbriefinteriors.com';
 
-// ---------- each chapter of the page plays one scene ----------
-const chapters = $$('.chapter').map(el => ({ el, id: el.id, view: $('.view', el), title: $('h1,h2', el), scene: SCENES.findIndex(s => s.id === el.dataset.s) }));
-const NAMES = { living: 'Living', lounge: 'Lounge', kitchen: 'Kitchen', island: 'Island', bedroom: 'Bedroom', suite: 'Suite', wardrobe: 'Wardrobe', walkin: 'Walk-in', evening: 'Evening' };
-const strip = $('#strip'); strip.innerHTML = Object.entries(NAMES).map(([id, n]) => `<a href="#${id}">${n}</a>`).join(''); const links = $$('a', strip);
+// ---------- the film: one walk through the house. When each room begins, in seconds ----------
+const ROOMS = { garden: 0, kitchen: 19.45, living: 34.55, hall: 43.40, lounge: 62.40, dining: 80.35, stairs: 92.00, corridor: 101.95, bedroom: 109.10, dressing: 112.97, walkin: 118.07, bath: 123.17, bar: 132.84, leave: 143.89 }, LENGTH = 154.04;
+const chapters = $$('.chapter').map(el => ({ el, id: el.id, view: $('.view', el), from: ROOMS[el.dataset.film] })); chapters.forEach((c, i) => c.to = chapters[i + 1] ? chapters[i + 1].from : LENGTH - .06);
+const strip = $('#strip'); strip.innerHTML = chapters.slice(1).map(c => `<a href="#${c.id}">${c.el.dataset.name}</a>`).join(''); const links = $$('a', strip);
 const projects = $$('.project'); let H = innerHeight, endTop = 0, briefTop = 0, lightTop = 0, lightEnd = 0;
 function measure() { H = innerHeight; const y = scrollY; for (const c of chapters) { const r = c.el.getBoundingClientRect(); c.top = r.top + y; c.h = r.height; } endTop = $('#walk').getBoundingClientRect().bottom + y; briefTop = $('#brief').getBoundingClientRect().top + y; const l = $('#approach').getBoundingClientRect(); lightTop = l.top + y; lightEnd = l.bottom + y; }
-// position in the film: whole part = scene, fraction = how far through it
-function filmAt(y) { y = Math.max(0, y); const last = chapters.length - 1; for (let i = 0; i <= last; i++) { const c = chapters[i]; if (y < c.top + c.h || i === last) return i + clamp((y - c.top) / (c.h - (i === last ? H : 0)), 0, i === last ? .9999 : 1); } }
-const restY = c => c.top + c.h * (c.id === 'evening' ? .3 : .34);
+const last = chapters.length - 1, span = i => chapters[i].h - (i === last ? H : 0);
+// scroll position <-> room and fraction of it <-> moment in the film
+function placeAt(y) { y = Math.max(0, y); let i = 0; while (i < last && y >= chapters[i].top + chapters[i].h) i++; return i + clamp((y - chapters[i].top) / span(i), 0, .9999); }
+const timeAt = y => { const p = placeAt(y), c = chapters[Math.floor(p)]; return c.from + (c.to - c.from) * (p % 1); };
+const yAt = t => { let i = 0; while (i < last && t >= chapters[i].to) i++; const c = chapters[i]; return c.top + span(i) * clamp((t - c.from) / (c.to - c.from)); };
+const restY = c => c.top + c.h * .4;
 
-function jump(y) { stopTour(); scrollTo({ top: y, behavior: calm ? 'auto' : 'smooth' }); }
+// ---------- the walker ----------
+const film = $('#film'), head = $('#head'), still = $('#still'); let ready = false, seeking = false, cutting = 0; const phone = matchMedia('(max-width: 860px) and (orientation: portrait)').matches;
+film.addEventListener('seeked', () => { seeking = false; }); film.addEventListener('seeking', () => { seeking = true; });
+const seek = t => { seeking = true; film.currentTime = clamp(t, 0, LENGTH - .4); };
+let starting = false, seen = -1, seenAt = 0; const walk = rate => { if (Math.abs(film.playbackRate - rate) > .05) film.playbackRate = rate; if (film.paused && !starting) { starting = true; film.play().catch(() => {}).finally(() => { starting = false; }); } }, stand = () => { if (!film.paused && !starting) film.pause(); };
+// far away: keep the view on screen, and let the new room come up through it. Never through black
+function freeze() { cutting = 1; stand(); try { still.width = Math.min(1280, film.videoWidth); still.height = Math.round(still.width * film.videoHeight / film.videoWidth); still.getContext('2d').drawImage(film, 0, 0, still.width, still.height); still.classList.add('on'); } catch {} }
+function cut() { if (cutting) return; freeze(); reveal(); }
+function reveal() {
+  seek(timeAt(scrollY)); const t0 = performance.now(), wait = () => { if (seeking && performance.now() - t0 < 8000) return setTimeout(wait, 30); requestAnimationFrame(() => requestAnimationFrame(() => { still.classList.remove('on'); cutting = 0; })); }; setTimeout(wait, 50);
+}
+// a computer or connection that cannot keep up gets the lighter film, swapped in behind a still of the same view
+let light = false, frames = 0, spent = 0, lost = 0, slow = 0;
+const V = '?v=5', LIGHT = 'assets/walk-light.mp4' + V, remember = () => { try { sessionStorage.setItem('light', 1); } catch {} };
+function lighten() { if (light || phone || cutting) return; light = true; remember(); freeze(); film.addEventListener('loadeddata', reveal, { once: true }); film.src = LIGHT; film.load(); }
+function judge(dt) { // every 3 seconds of walking: were frames late or dropped? Twice running means this machine needs help
+  if (light || phone || cutting || film.paused || film.playbackRate > 2 || document.hidden) { frames = spent = 0; lost = film.getVideoPlaybackQuality?.().droppedVideoFrames || 0; return; }
+  frames++; spent += dt; if (spent < 3) return; const d = film.getVideoPlaybackQuality?.().droppedVideoFrames || 0;
+  slow = spent / frames > .024 || (d - lost) / (spent * 30 * film.playbackRate) > .15 ? slow + 1 : 0; frames = spent = 0; lost = d; if (slow > 1) lighten();
+}
+let gaps = 0; film.addEventListener('waiting', () => { if (ready && !seeking && !cutting && ++gaps > 2) lighten(); });
+function follow() {
+  if (!ready || cutting) return 0; const gap = timeAt(scrollY) - film.currentTime;
+  if (calm) { const c = chapters[Math.floor(placeAt(scrollY))], t = c.from + (c.to - c.from) * .45; if (Math.abs(t - film.currentTime) > .2 && !seeking) seek(t); return 0; }
+  if (gap > 13 || gap < -13) { cut(); return 0; }
+  if (gap > .05) { const r = clamp(gap * 1.8, .3, 5.5); walk(r); const n = performance.now(); if (film.currentTime !== seen) { seen = film.currentTime; seenAt = n; } else if (n - seenAt > 700 && film.readyState > 1) { seenAt = n; cut(); } return r; } seenAt = performance.now();           // forward: walk, quicker the further behind
+  stand(); if (gap < -.07 && !seeking) seek(film.currentTime + Math.min(-.034, gap * .4)); // back: step backwards
+  return gap < -.07 ? 1 : 0;
+}
+
+function jump(y) { mine = -1; if (calm || Math.abs(y - scrollY) >= H * .8) { scrollTo({ top: y, behavior: 'auto' }); if (ready && !calm && y < endTop && Math.abs(timeAt(y) - film.currentTime) > 2) cut(); } else scrollTo({ top: y, behavior: 'smooth' }); }
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]'); if (!a) return; const id = a.getAttribute('href').slice(1); e.preventDefault(); closeMenu(); measure();
-  const t = document.getElementById(id), c = chapters.find(c => c.id === id); jump(id === 'top' ? 0 : c ? restY(c) : t.getBoundingClientRect().top + scrollY); if (id !== 'top') { t.tabIndex = -1; t.focus({ preventScroll: true }); t.style.outline = 'none'; }
+  const t = document.getElementById(id), c = chapters.find(c => c.id === id && id); jump(id === 'top' ? 0 : c ? restY(c) : t.getBoundingClientRect().top + scrollY); if (id !== 'top') { t.tabIndex = -1; t.focus({ preventScroll: true }); t.style.outline = 'none'; }
 });
 const menu = $('#menu'), closeMenu = () => { root.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); menu.textContent = 'Menu'; };
 menu.onclick = () => { const o = root.classList.toggle('open'); menu.setAttribute('aria-expanded', o); menu.textContent = o ? 'Close' : 'Menu'; }; addEventListener('keydown', e => e.key === 'Escape' && closeMenu());
 
-// ---------- play the film: scrolls the page at a steady pace ----------
-let tour = 0; const playBtn = $('#play');
-function stopTour() { if (!tour) return; cancelAnimationFrame(tour); tour = 0; playBtn.textContent = 'Play the film'; }
-playBtn.onclick = () => { if (tour) return stopTour(); measure(); if (calm) return jump(restY(chapters[1])); playBtn.textContent = 'Pause the film'; let y = scrollY, t = performance.now(); const t0 = t, end = endTop - H, speed = end / 84;
-  const go = n => { const dt = Math.min(.05, (n - t) / 1e3); t = n; y += dt * speed * smooth((n - t0) / 1400); if (y >= end) return stopTour(); scrollTo(0, y); tour = requestAnimationFrame(go); }; tour = requestAnimationFrame(go); };
-for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(ev, e => { if (tour && !(e.target.closest && e.target.closest('#play'))) stopTour(); }, { passive: true });
+// ---------- the walk goes on by itself, like a film; scrolling moves the visitor ahead or back within it ----------
+const PACE = { garden: 1.6, hall: 1.6, bedroom: .85, dressing: .9, walkin: .9 }, playBtn = $('#play'), pauseBtn = document.createElement('button'); pauseBtn.type = 'button'; strip.append(pauseBtn);
+let auto = false, hold = 0, at = null, mine = -1, speed = 0, touching = false;
+function setAuto(on) { auto = on; at = null; speed = 0; hold = 0; playBtn.textContent = on ? 'Pause the walk' : 'Walk me through'; pauseBtn.textContent = on ? 'Pause' : 'Play'; }
+setAuto(false); playBtn.onclick = pauseBtn.onclick = () => { if (calm) return jump(restY(chapters[1])); setAuto(!auto); };
+for (const [ev, on] of [['touchstart', true], ['touchend', false], ['touchcancel', false]]) addEventListener(ev, () => { touching = on; }, { passive: true });
+function stroll(now, dt, y) {
+  if (mine >= 0 && Math.abs(y - mine) > 2) { hold = now + (y < mine ? 2200 : 700); at = null; } // the visitor moved: follow them, then carry on from there
+  mine = y; const end = endTop - H; if (!auto || touching || now < hold || y >= end - 2 || root.classList.contains('open')) { speed = 0; at = null; return; }
+  if (at === null) at = timeAt(y); speed += ((PACE[chapters[Math.floor(placeAt(y + 1))].el.dataset.film] || 1.35) - speed) * (1 - Math.exp(-dt * 2)); at += dt * speed * (1 - .65 * Math.min(1, Math.abs(vx))); mine = Math.min(end, yAt(at)); scrollTo(0, mine); mine = scrollY;
+}
 
 // ---------- brief ----------
 const form = $('#briefForm'), msg = $('#formMsg');
@@ -39,35 +76,61 @@ $('#copyBrief').onclick = async () => { if (!check()) return; try { await naviga
 form.addEventListener('input', e => { if (e.target.getAttribute('aria-invalid') === 'true' && e.target.value.trim()) { e.target.setAttribute('aria-invalid', 'false'); msg.textContent = ''; } });
 
 // ---------- frame ----------
-let shownLink = -1, skip = false, opening = 0, bars = 1, film = null, pos = 0, lastY = -1, barY = 0, mx = 0, my = 0, vx = 0, vy = 0, last = performance.now(), dip = 1; const bar = $('.bar'), masks = $$('.mask');
-if (!calm) addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; } });
+let strolled = false, shownLink = -1, lastY = -1, barY = 0, mx = 0, my = 0, vx = 0, vy = 0, pace = 0, stride = 0, last_ = performance.now(), shown = '', opening = 0; const bar = $('.bar'), masks = $$('.mask');
+// mouse: turn towards the cursor. Touch: swipe sideways, and the view drifts back afterwards
+let swipe = null, rest = Infinity; const ahead = x => Math.sign(x) * Math.max(0, Math.abs(x) - .08) / .92;
+if (!calm) {
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { rest = Infinity; mx = ahead(e.clientX / innerWidth * 2 - 1); my = ahead(e.clientY / innerHeight * 2 - 1); } });
+  document.addEventListener('mouseleave', () => { mx = my = 0; });
+  addEventListener('touchstart', e => { swipe = { x: e.touches[0].clientX, from: mx }; }, { passive: true });
+  addEventListener('touchmove', e => { if (swipe) mx = clamp(swipe.from - (e.touches[0].clientX - swipe.x) / innerWidth * 2.2, -1, 1); }, { passive: true });
+  for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, () => { swipe = null; rest = performance.now() + 1600; }, { passive: true });
+}
+const tall = phone; // on phones the words have their own space under the picture, so they stay
 function paintPage(y) {
-  if (!root.classList.contains('flat')) chapters.forEach((c, i) => { const f = (y - c.top) / c.h, end = i === chapters.length - 1, o = i ? smooth((f - .1) / .16) * (1 - smooth((f - (end ? .54 : .66)) / .14)) : 1 - smooth((f - .16) / .24);
+  if (!root.classList.contains('flat')) chapters.forEach((c, i) => { const f = (y - c.top) / c.h, end = i === last, o = i ? smooth((f - (tall ? .03 : .12)) / (tall ? .08 : .14)) * (1 - smooth((f - (end ? .5 : tall ? .88 : .68)) / (tall ? .09 : .13))) : 1 - smooth((f - .14) / .2);
     if (c.o !== (c.o = +o.toFixed(3))) { c.view.style.opacity = c.o; c.view.style.visibility = o < .01 ? 'hidden' : 'visible'; } });
   if (!calm && y > lightTop && y < briefTop + H) projects.forEach(p => p.style.setProperty('--d', smooth(1 - p.getBoundingClientRect().top / H).toFixed(3)));
+  $('#shade').classList.toggle('off', y > endTop);
   bar.classList.toggle('on-light', y + 30 > lightTop && y + 30 < lightEnd);
   if (Math.abs(y - barY) > 6) { bar.classList.toggle('away', ((y > barY && y > endTop - H * .9) || y > briefTop + 40) && !root.classList.contains('open')); barY = y; }
   const on = y > H * .8 && y < endTop - H * 1.05 && !root.classList.contains('flat'); if (on !== strip.classList.contains('on')) { strip.classList.toggle('on', on); strip.inert = !on; }
-  const p = filmAt(y), k = Math.floor(p); links.forEach((a, i) => { const f = clamp(p - i - 1).toFixed(2); if (a.f !== f) a.style.setProperty('--f', a.f = f); }); if (k !== shownLink) { links[shownLink - 1]?.removeAttribute('aria-current'); links[k - 1]?.setAttribute('aria-current', 'location'); shownLink = k; }
+  const p = placeAt(y), k = Math.floor(p); links.forEach((a, i) => { const f = clamp(p - i - 1).toFixed(2); if (a.f !== f) a.style.setProperty('--f', a.f = f); }); if (k !== shownLink) { links[shownLink - 1]?.removeAttribute('aria-current'); links[k - 1]?.setAttribute('aria-current', 'location'); shownLink = k; }
 }
 function loop(now) {
-  requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1e3), y = scrollY; last = now; if (y !== lastY) paintPage(y); lastY = y; if (!film) return;
-  if (y > endTop && y < briefTop - H * 1.7) return; // covered by the page
-  let target = filmAt(y);
-  film.tend(Math.min(SCENES.length - 1, Math.floor(target)));
-  if (calm) { target = Math.floor(target) + (target > chapters.length - .5 ? .95 : .4); if (target !== pos) { dip -= dt * 5; if (dip <= 0) { dip = 0; pos = target; } } else dip = Math.min(1, dip + dt * 4); }
-  else pos += (target - pos) * (1 - Math.exp(-dt * 5.5));
-  const k = 1 - Math.exp(-dt * 3); vx += (mx - vx) * k; vy += (my - vy) * k; film.view.mx = vx; film.view.my = vy; film.view.fade = dip; film.view.open = opening ? smooth((now - opening) / 4600) : 1;
-  if (bars > 0) { bars = opening ? 1 - smooth((now - opening - 3600) / 2200) : 0; masks.forEach(m => m.style.setProperty('--lb', bars.toFixed(3))); } // cinema bars for the opening only, so rooms are seen whole
-  // nothing moving but the drift of the camera: every other frame is plenty, and keeps laptops and phones cool
-  if (!opening || now - opening > 5000) { skip = Math.abs(target - pos) < .0015 && Math.abs(mx - vx) + Math.abs(my - vy) < .03 && !skip; if (skip) return; }
-  const i = Math.min(SCENES.length - 1, Math.floor(pos)); film.frame(now, chapters[i].scene, pos - i);
+  requestAnimationFrame(loop); const dt = Math.min(.1, (now - last_) / 1e3), y = scrollY; last_ = now; if (y !== lastY) paintPage(y); lastY = y; if (!ready) return;
+  if (opening) { const b = 1 - smooth((now - opening - 2200) / 1700); masks.forEach(m => m.style.setProperty('--lb', b.toFixed(3))); if (b <= 0) { opening = 0; if (!strolled) { strolled = true; setAuto(true); } } }
+  if (y > endTop && y < briefTop - H * 1.7) return stand(); // covered by the page
+  if (calm) return void follow(); stroll(now, dt, y); const r = follow(); judge(dt);
+  // a person, not a machine: looks where the mouse points, breathes, and sways a little with each step
+  pace += (Math.min(1.6, r) - pace) * (1 - Math.exp(-dt * 4)); stride += dt * (4.2 + pace * 2.4) * Math.min(1, pace * 2); const k = 1 - Math.exp(-dt * 2.6); if (swipe === null && now > rest) mx *= Math.exp(-dt * 1.2); vx += (mx - vx) * k; vy += (my - vy) * k;
+  // looking round: lean into the picture on the side you turn to, and swing across all that was filmed
+  const step = Math.min(1, pace), s = now / 1e3, look = Math.min(1, Math.hypot(vx, vy * .6)), zoom = 1.05 + .29 * look, room = (zoom - 1) * 50;
+  const X = -vx * (room - 1) * .8 + Math.sin(stride) * .16 * step + Math.sin(s * .45) * .14, Y = -vy * (room - 1) * .7 + Math.abs(Math.sin(stride)) * .26 * step + Math.sin(s * .8) * .12;
+  const t = `translate3d(${X.toFixed(2)}%,${Y.toFixed(2)}%,0) perspective(125vw) rotateY(${(vx * 4).toFixed(2)}deg) scale(${zoom.toFixed(4)})`; if (t !== shown) head.style.transform = shown = t;
 }
 
 // ---------- start ----------
-measure(); addEventListener('resize', () => { measure(); paintPage(scrollY); }); addEventListener('load', measure); if (document.fonts) document.fonts.ready.then(measure); requestAnimationFrame(loop);
-const prog = p => $('#loader').style.setProperty('--p', p);
-(async () => {
-  const f = await createFilm($('#film'), { still: calm }); prog(.2); pos = filmAt(scrollY); const first = Math.floor(pos); await Promise.all([f.preload(), f.load(SCENES[first].id)]); prog(1);
-  film = window.__film_ = f; f.view.fade = 1; if (!calm && !first) { opening = performance.now(); f.view.open = 0; } f.frame(performance.now(), first, pos - first, true); root.classList.add('ready');
-})().catch(e => { console.error(e); root.classList.add('ready', 'flat'); masks.forEach(m => m.remove()); chapters.forEach(c => c.view.removeAttribute('style')); measure(); paintPage(scrollY); });
+measure(); masks.forEach(m => m.style.setProperty('--lb', calm ? 0 : 1)); addEventListener('resize', () => { measure(); paintPage(scrollY); }); addEventListener('load', measure); if (document.fonts) document.fonts.ready.then(measure); requestAnimationFrame(loop);
+// ---------- opening: the company name first, then the doors ----------
+const loader = $('#loader'); let named = calm, entered = false;
+if (!location.hash && 'scrollRestoration' in history) { history.scrollRestoration = 'manual'; scrollTo(0, 0); } // every visit starts at the front
+{ let n = 0; $$('#loader span').forEach(s => { s.innerHTML = [...s.textContent].map(l => `<em style="--n:${n++}">${l}</em>`).join(''); }); const d = $('.door'); d.after(d.cloneNode(true)); }
+const lock = e => { if (!entered) e.preventDefault(); }, skip = e => { if (e.type === 'click' || !e.ctrlKey && !e.metaKey && !e.altKey) { named = true; enter(); } };
+addEventListener('wheel', lock, { passive: false }); addEventListener('touchmove', lock, { passive: false }); loader.addEventListener('click', skip); addEventListener('keydown', skip);
+if (!calm) Promise.race([Promise.all([document.fonts ? document.fonts.ready : 0, new Promise(r => film.addEventListener('loadeddata', () => setTimeout(r, 120), { once: true }))]), new Promise(r => setTimeout(r, 900))]).then(() => { loader.classList.add('play'); setTimeout(() => { named = true; enter(); }, 3500); });
+function enter() { // needs both: the name has been seen, and the film is there to walk into
+  if (entered || !named) return; if (!ready && !root.classList.contains('flat')) return loader.classList.add('waiting');
+  entered = true; removeEventListener('wheel', lock); removeEventListener('touchmove', lock); removeEventListener('keydown', skip); root.classList.add('entered');
+  if (!calm && ready && timeAt(scrollY) <= .2) opening = performance.now(); else masks.forEach(m => m.style.setProperty('--lb', 0));
+  setTimeout(() => loader.remove(), calm ? 0 : 2600);
+}
+function begin() { if (ready) return; measure(); ready = true; loader.style.setProperty('--p', 1); const t = timeAt(scrollY); if (t > .2) seek(t); root.classList.add('ready'); enter(); }
+function fail() { if (light && !film.src.includes('walk.mp4')) { film.src = 'assets/walk.mp4' + V; film.load(); return; } if (ready) return; root.classList.add('ready', 'flat'); masks.forEach(m => m.remove()); chapters.forEach(c => c.view.removeAttribute('style')); measure(); paintPage(scrollY); enter(); }
+film.addEventListener('loadeddata', begin); film.addEventListener('error', fail); film.addEventListener('progress', () => loader.style.setProperty('--p', .5));
+{ const net = navigator.connection || {}; let known = false; try { known = !!sessionStorage.getItem('light'); } catch {}
+  light = !phone && (known || net.saveData || /2g|3g/.test(net.effectiveType || '') || matchMedia('(max-height: 500px) and (orientation: landscape)').matches || navigator.deviceMemory < 4 || navigator.hardwareConcurrency < 4); }
+film.src = phone ? 'assets/walk-phone.mp4' + V : light ? LIGHT : 'assets/walk.mp4' + V; film.load();
+film.play().then(() => { if (!ready || film.currentTime < 1) film.pause(); }).catch(() => {}); // phones only fetch a video once it is asked to play
+setTimeout(() => { if (!ready) film.readyState ? begin() : fail(); }, 15000);
+})();

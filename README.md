@@ -1,34 +1,27 @@
 # Modern Brief Interiors
 
-A one-page site that plays like a short film. Scrolling moves a camera through real photographs of a home, from early evening until the lamps come on, and ends at a form that sends you the visitor's brief.
+A one-page site that is a walk through a house. It opens with the company name on a pair of doors, which then swing open onto the house. From there it plays on by itself, like a film, from the garden through every room. Scrolling moves the visitor ahead or back, the cursor (or a sideways swipe) looks around, and there is a Pause button. It ends at a form that sends you the visitor's brief.
 
 ## Open it
-Double-click `index.html`, or upload `index.html`, `styles.css` and the `assets` folder to any static host (Netlify, Vercel, cPanel). Nothing is loaded from other websites.
+Double-click `index.html`, or upload `index.html`, `styles.css`, `src` and `assets` to any static host. There is nothing to build and nothing is loaded from other websites.
 
 ## Replace before launch
-- **The rooms in the film** are not your projects. The hall, lounge and salon scenes come from the three reference images supplied for the design; confirm you have the right to publish them, or replace them. The living, kitchen, island, bedroom, suite, dressing and walkin scenes are stock photos from Pexels (photo numbers 20451396, 10153051, 14613922, 8135527, 7214471, 39733041 and 11701120), recoloured to match.
+- **The house in the film is not your project.** It is stock footage of one real home by Kindel Media on Pexels (videos 7578540 to 7578555), lightly colour-corrected. The two wardrobe shots are camera moves over Pexels photos 39733041 and 11701120.
 - **Projects**: the photos in `assets/projects/` are stock, and the three names and locations are placeholders.
 - **Email address**: `hello@modernbriefinteriors.com` appears in `index.html` and `src/app.js`. The form opens the visitor's email app; there is no server behind it.
 
-## Use your own photos
-1. Run `npm install` once.
-2. Replace a file in `photos/`, keeping its name: `hall`, `living`, `lounge`, `kitchen`, `island`, `bedroom`, `suite`, `dressing`, `walkin` or `salon`. Use landscape photos at least 2500 pixels wide, without people.
-3. Run `npm run scene -- living` (name the scenes you changed). The first run downloads a depth model of about 100 MB; the photos stay on your computer.
-
-`salon` should be a room at night with its lamps lit: the site darkens it, then switches the lights on. Set where the lamps are with `lamps` in `src/film.js` (fractions from the left and top of the photo). If a room looks stretched as the camera moves, lower its `FAR` number in `tools/scene.mjs` and run the scene again. `CROP` in the same file trims a photo.
+## Use a film of your own home
+1. Film a slow, steady walk (a phone on a gimbal is enough) and edit it into one video without sound.
+2. Export it as H.264 MP4 with a keyframe every 15 frames, so walking backwards stays smooth. Save a wide version as `assets/walk.mp4` (1920 x 1080) and an upright one as `assets/walk-phone.mp4` (756 x 1080). Save a 1280 x 720 copy of the wide one as `assets/walk-light.mp4`. All three must have the same timing.
+3. In `src/app.js`, set `ROOMS` to the second at which each room begins, and `LENGTH` to the length of the film.
+4. Save a still from the opening as `assets/poster.jpg`.
 
 ## Change things
-| To change | Edit | Then run |
-|---|---|---|
-| Wording | `index.html` | nothing |
-| Colours, type, layout | `styles.css` | nothing |
-| Camera moves, focus, colour of each scene | `SCENES` in `src/film.js` | `npm run build` |
-| Scroll behaviour, form, length of "Play the film" | `src/app.js` | `npm run build` |
+| To change | Edit |
+|---|---|
+| Wording, order and length of each room (`--len`) | `index.html` |
+| Colours, type, layout | `styles.css` |
+| Walking pace in each room (`PACE`), sway, form | `src/app.js` |
 
 ## Fallbacks
-Each room is stored in three sizes, all written by `npm run scene`: full size in `assets/film`, a lighter one for phones in `assets/film/phone`, and a small preview in `assets/film/small` that shows while the sharp one loads. Upload all three folders. Resolution drops automatically on slower graphics chips. Visitors who prefer reduced motion get cuts between still scenes. Without WebGL 2 the page shows one still with all the content.
-
-## Not used by the site
-`photos/`, `src/`, `tools/`, `original/` (your first prototype) `version-2-3d/` (the computer-modelled house) and `version-3-garden-house/` (the timber house in daylight) do not need uploading.
-
-Typeface: Anek Latin by Ek Type (SIL Open Font License, `assets/fonts/OFL.txt`).
+Phones get the upright film. Slow connections and computers that drop frames are switched to the lighter film by themselves. A click or key press skips the opening. Visitors who prefer reduced motion see one still view per room. If the film cannot play, the page shows a still of the house with all the content.
