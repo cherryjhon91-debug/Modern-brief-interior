@@ -65,9 +65,11 @@ const GLOW = `precision highp float; varying vec2 vUv; uniform sampler2D t; unif
 export async function createFilm(canvas, { base = 'assets/film/', still = false } = {}) {
   const R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); if (!R.capabilities.isWebGL2) throw new Error('WebGL2 needed');
   R.outputColorSpace = THREE.LinearSRGBColorSpace; R.autoClear = false;
-  const phone = innerWidth <= 860, dpr = Math.min(devicePixelRatio || 1, phone ? 2 : 1.5, Math.sqrt((phone ? .8e6 : 1.35e6) / Math.max(1, (canvas.clientWidth || innerWidth) * (canvas.clientHeight || innerHeight)))); let scale = dpr, W = 1, H = 1, step = 1;
+  // graphics built into a laptop's processor: use the lighter photos and fewer pixels from the start, so nothing pauses
+  const gx = R.getContext(), chip = String(gx.getParameter(gx.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gx.RENDERER)), modest = /Intel(?!.*Arc)|Radeon(\(TM\)| )*(Vega \d+ )?Graphics|SwiftShader|Basic Render|llvmpipe/i.test(chip);
+  const phone = innerWidth <= 860, light = phone || modest, dpr = Math.min(devicePixelRatio || 1, phone ? 2 : 1.5, Math.sqrt((phone ? .8e6 : modest ? .6e6 : 1.35e6) / Math.max(1, (canvas.clientWidth || innerWidth) * (canvas.clientHeight || innerHeight)))); let scale = dpr, W = 1, H = 1, step = 1;
   const store = {}, small = {}, wait = {}, cam = new THREE.PerspectiveCamera(50, 1, .05, 200);
-  const plane = (w, h) => new THREE.PlaneGeometry(1, 1, w, h).translate(.5, .5, 0), fine = plane(phone ? 144 : 224, phone ? 110 : 150), coarse = plane(64, 44), flat = plane(1, 1);
+  const plane = (w, h) => new THREE.PlaneGeometry(1, 1, w, h).translate(.5, .5, 0), fine = plane(light ? 144 : 224, light ? 110 : 150), coarse = plane(64, 44), flat = plane(1, 1);
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = () => { s.remove(); ok(); }; s.onerror = () => { s.remove(); no(new Error('Could not load ' + src)); }; document.head.append(s); });
   const nextFrame = () => new Promise(r => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
   // unpack pictures away from the main thread, so scrolling never waits for them
@@ -80,7 +82,7 @@ export async function createFilm(canvas, { base = 'assets/film/', still = false 
   async function preload() { const even = depthTex(new Uint16Array(4).fill(THREE.DataUtils.toHalfFloat(.4)), 2, 2); await Promise.all(SCENES.map(async ({ id }) => { await script(base + 'small/' + id + '.js'); const f = window.__small[id]; small[id] = { asp: f.w / f.h, rear: layer(f, tex(await img(f.c)), even, flat, 1) }; delete window.__small[id]; })); }
   function load(id) {
     return (wait[id] ||= (async () => {
-      await script(base + (phone ? 'phone/' : '') + id + '.js');
+      await script(base + (light ? 'phone/' : '') + id + '.js');
       const f = window.__film[id]; delete window.__film[id]; const n = f.gw * f.gh, c = await img(f.c); await nextFrame(); const b = await img(f.b), d = await img(f.d); await nextFrame();
       const cv = document.createElement('canvas'); cv.width = f.gw; cv.height = f.gh * 2; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(d, 0, 0); d.close(); const px = cx.getImageData(0, 0, f.gw, f.gh * 2).data, half = halves();
       const depth = [0, 1].map(k => { const a = new Uint16Array(n); for (let i = 0; i < n; i++) { const o = (k * n + i) * 4; a[i] = half[px[o] * 16 + (px[o + 1] >> 4)]; } return depthTex(a, f.gw, f.gh); }); await nextFrame();
@@ -93,10 +95,10 @@ export async function createFilm(canvas, { base = 'assets/film/', still = false 
   let busy = false; async function tend(i) {
     if (busy) return; const near = SCENES.map((s, k) => [s.id, k < i ? (i - k) * 1.6 : k - i]).sort((a, b) => a[1] - b[1]).map(a => a[0]), keep = near.slice(0, phone ? 4 : 5), want = keep.find(id => !store[id]);
     for (const id in store) if (!keep.includes(id) && Object.keys(store).length > keep.length) { drop(id); break; }
-    if (want) { busy = true; try { await load(want); } catch (e) { console.warn(e.message); await new Promise(r => setTimeout(r, 2000)); } busy = false; }
+    if (want) { busy = true; try { await load(want); await new Promise(r => setTimeout(r, 200)); } catch (e) { console.warn(e.message); await new Promise(r => setTimeout(r, 2000)); } busy = false; }
   }
   const rt = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 0 }), A = rt(), B = rt(), gA = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), gB = gA.clone();
-  const post = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: POST, depthTest: false, depthWrite: false, uniforms: Object.fromEntries(['time', 'cut', 'night', 'push', 'expA', 'expB', 'warmA', 'warmB', 'litA', 'litB', 'dust'].map(k => [k, { value: 0 }]).concat([['fade', { value: 1 }], ['open', { value: 1 }], ['tA', { value: A.texture }], ['lamps', { value: new THREE.Vector4() }], ['tB', { value: B.texture }], ['gA', { value: gA.texture }], ['gB', { value: gB.texture }], ['res', { value: new THREE.Vector2() }], ['lightA', { value: new THREE.Vector2() }], ['lightB', { value: new THREE.Vector2() }]])) });
+  const post = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: light ? POST.replace('i<8;', 'i<5;').replace('+.5)/8.', '+.5)/5.') : POST, depthTest: false, depthWrite: false, uniforms: Object.fromEntries(['time', 'cut', 'night', 'push', 'expA', 'expB', 'warmA', 'warmB', 'litA', 'litB', 'dust'].map(k => [k, { value: 0 }]).concat([['fade', { value: 1 }], ['open', { value: 1 }], ['tA', { value: A.texture }], ['lamps', { value: new THREE.Vector4() }], ['tB', { value: B.texture }], ['gA', { value: gA.texture }], ['gB', { value: gB.texture }], ['res', { value: new THREE.Vector2() }], ['lightA', { value: new THREE.Vector2() }], ['lightB', { value: new THREE.Vector2() }]])) });
   const glow = new THREE.ShaderMaterial({ vertexShader: post.vertexShader, fragmentShader: GLOW, depthTest: false, depthWrite: false, uniforms: { t: { value: null }, light: { value: new THREE.Vector2() }, res: { value: post.uniforms.res.value } } });
   const bloom = (s, d, l) => { glow.uniforms.t.value = s.texture; glow.uniforms.light.value.set(l.x, 1 - l.y); tri.material = glow; R.setRenderTarget(d); R.render(ps, pc); tri.material = post; };
   const tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), post); tri.frustumCulled = false; const ps = new THREE.Scene(); ps.add(tri); const pc = new THREE.Camera(), U = post.uniforms;
