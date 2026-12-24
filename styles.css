@@ -59,12 +59,12 @@ button, input, textarea { font: inherit; color: inherit; }
 .walk { position: relative; }
 .chapter { height: calc(var(--len) * 1svh); position: relative; }
 .view { position: sticky; z-index: 1; top: 0; height: 100svh; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 14px; padding: 110px var(--edge) calc(var(--strip) + clamp(14px, 2.4vh, 26px)); isolation: isolate; will-change: opacity; }
-.view::before { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: min(40%, 330px); background: linear-gradient(transparent, rgb(13 7 4 / .34) 45%, rgb(13 7 4 / .8)); pointer-events: none; }
+.view::before { content: ''; position: absolute; z-index: -1; inset: auto 0 -60svh; height: calc(min(40svh, 330px) + 60svh); background: linear-gradient(transparent, rgb(13 7 4 / .34) min(18svh, 148px), rgb(13 7 4 / .8) min(40svh, 330px)); pointer-events: none; } /* runs on below the screen so its edge never shows as it scrolls away */
 .view h2, .view p, .notes { text-shadow: 0 1px 14px rgb(13 7 4 / .75), 0 0 3px rgb(13 7 4 / .4); }
 .view h2 { font-size: clamp(34px, 3.7vw, 64px); max-width: 18ch; font-stretch: var(--w, 112%); }
 .view p { max-width: 40ch; font-size: clamp(18px, 1.35vw, 21px); }
 .hero .view { padding-bottom: calc(var(--mask) + clamp(14px, 2.6vh, 28px)); flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 30px 60px; }
-.hero .view::before { height: min(62%, 560px); background: linear-gradient(transparent, rgb(13 7 4 / .82) 82%); }
+.hero .view::before { height: calc(min(62svh, 560px) + 60svh); background: linear-gradient(transparent, rgb(13 7 4 / .82) min(51svh, 460px)); }
 .hero h1 { font-size: clamp(46px, min(7.2vw, 13vh), 140px); max-width: 12ch; font-weight: 230; font-stretch: var(--w, 125%); line-height: .92; }
 .hero-side { display: grid; gap: 20px; justify-items: start; max-width: 330px; padding-bottom: 8px; }
 
@@ -101,7 +101,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .projects-head { padding: clamp(90px, 15vh, 170px) var(--edge) clamp(50px, 8vh, 90px); display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); gap: 24px clamp(32px, 6vw, 110px); align-items: end; }
 .projects-head h2 { font-size: clamp(42px, 6.7vw, 116px); }
 .projects-head p { max-width: 34ch; font-size: clamp(18px, 1.35vw, 21px); }
-.project { position: sticky; top: 0; height: 100svh; overflow: hidden; clip-path: inset(0 calc((1 - var(--d, 1)) * 34%)); }
+.project { position: relative; height: 100svh; overflow: hidden; clip-path: inset(0 calc((1 - var(--d, 1)) * 34%)); }
 .projects-head h2, .brief h2 { color: var(--brass); }
 .project img { filter: saturate(.9) contrast(1.05) sepia(.24) brightness(.94); width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(calc(1.22 - var(--d, 1) * .2)); }
 .project::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 130px; background: linear-gradient(rgb(18 10 6 / .72), transparent); }
