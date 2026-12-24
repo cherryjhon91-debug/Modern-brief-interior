@@ -129,9 +129,10 @@ export async function createFilm(canvas, { base = 'assets/film/', still = false 
     U.time.value = time; U.cut.value = cut; U.push.value = still ? 0 : ss(CUT - .06, 1, t); U.expA.value = s.exp; U.warmA.value = s.warm; U.lightA.value.set(...s.light); if (next) { U.expB.value = next.exp; U.warmB.value = next.warm; U.lightB.value.set(...next.light); }
     bloom(A, gA, U.lightA.value); if (cut > 0) bloom(B, gB, U.lightB.value);
     U.fade.value = view.fade; U.open.value = view.open; U.dust.value = still ? 0 : s.dust; R.setRenderTarget(null); R.render(ps, pc);
-    if (!still && !forced && now > born && ++seen > 15) { slow = dt > .03 ? slow + (dt > .05 ? 2 : 1) : Math.max(0, slow - .6); if (slow > 12 && scale > dpr * .56) { slow = 0; seen = 0; scale = Math.max(dpr * .55, scale * .84); resize(); }
+    const gap = view.gap ?? dt; // time between screen refreshes, so frames skipped on purpose do not count as slow
+    if (!still && !forced && now > born && ++seen > 15) { slow = gap > .03 ? slow + (gap > .05 ? 2 : 1) : Math.max(0, slow - .6); if (slow > 12 && scale > dpr * .56) { slow = 0; seen = 0; scale = Math.max(dpr * .55, scale * .84); resize(); }
       // a slowdown is often temporary: sharpen again once frames have been quick for a while
-      quick = dt < .024 ? quick + 1 : Math.max(0, quick - 6); if (quick > 420 && scale < dpr * .99 && raised < 2) { quick = seen = 0; raised++; scale = Math.min(dpr, scale / .85); resize(); } }
+      quick = gap < .024 ? quick + 1 : Math.max(0, quick - 6); if (quick > 420 && scale < dpr * .99 && raised < 2) { quick = seen = 0; raised++; scale = Math.min(dpr, scale / .85); resize(); } }
   }
   return { load, preload, tend, frame, view, store, resize, info: () => ({ scale, W, H }), R, setScale: s => { scale = s; resize(); } };
 }
